@@ -158,6 +158,30 @@
       .hint {
         margin: 0;
       }
+
+      .toast {
+        position: fixed;
+        left: 50%;
+        bottom: 24px;
+        z-index: 20;
+        max-width: calc(100% - 32px);
+        padding: 12px 16px;
+        border-radius: 12px;
+        background: #1c1915;
+        color: #fffdf8;
+        font-size: 0.92rem;
+        line-height: 1.4;
+        box-shadow: 0 12px 28px rgba(28, 25, 21, 0.22);
+        opacity: 0;
+        pointer-events: none;
+        transform: translate(-50%, 10px);
+        transition: opacity 0.18s ease, transform 0.18s ease;
+      }
+
+      .toast.visible {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
     </style>
   </head>
   <body>
@@ -166,7 +190,8 @@
       <p class="lead">
         Enter a recruiter’s first name to generate a short LinkedIn connection
         note. Each pause of 300&nbsp;ms picks a new mix of greeting, intro,
-        reason, and sign-off. Notes are kept within 200 characters.
+        reason, and sign-off, then copies the note to the clipboard. Notes are
+        kept within 200 characters.
       </p>
 
       <form id="form" autocomplete="off">
@@ -215,6 +240,7 @@
         <p class="hint" id="status" aria-live="polite"></p>
         <p class="hint" id="count"></p>
       </div>
+      <div class="toast" id="toast" role="status" aria-live="polite"></div>
     </main>
 
     <script>
@@ -268,11 +294,13 @@
       const statusEl = document.getElementById("status");
       const countEl = document.getElementById("count");
       const metaEl = document.getElementById("meta");
+      const toastEl = document.getElementById("toast");
       const form = document.getElementById("form");
 
       let debounceTimer = null;
       let currentMessage = "";
       let copyResetTimer = null;
+      let toastTimer = null;
 
       function pick(list) {
         return list[Math.floor(Math.random() * list.length)];
@@ -317,7 +345,65 @@
         updateCount("");
       }
 
-      function generate() {
+      function showToast(text) {
+        toastEl.textContent = text;
+        toastEl.classList.add("visible");
+        statusEl.textContent = text;
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.remove("visible");
+          statusEl.textContent = "";
+        }, 1800);
+      }
+
+      function markCopied() {
+        copyBtn.classList.add("copied");
+        copyBtn.setAttribute("aria-label", "Copied");
+        copyBtn.title = "Copied";
+        clearTimeout(copyResetTimer);
+        copyResetTimer = setTimeout(() => {
+          copyBtn.classList.remove("copied");
+          copyBtn.setAttribute("aria-label", "Copy message");
+          copyBtn.title = "Copy";
+        }, 1600);
+      }
+
+      async function writeClipboard(text) {
+        try {
+          await navigator.clipboard.writeText(text);
+          return true;
+        } catch {
+          const area = document.createElement("textarea");
+          const active = document.activeElement;
+          area.value = text;
+          area.setAttribute("readonly", "");
+          area.style.position = "fixed";
+          area.style.left = "-9999px";
+          document.body.appendChild(area);
+          area.select();
+          const copied = document.execCommand("copy");
+          document.body.removeChild(area);
+          if (active && typeof active.focus === "function") {
+            active.focus();
+          }
+          return copied;
+        }
+      }
+
+      async function copyCurrentMessage() {
+        if (!currentMessage) return false;
+
+        const copied = await writeClipboard(currentMessage);
+        if (copied) {
+          markCopied();
+          showToast("Copied to clipboard.");
+        } else {
+          showToast("Could not copy automatically. Use the copy button.");
+        }
+        return copied;
+      }
+
+      async function generate() {
         const name = formatName(nameInput.value);
         if (!name) {
           renderPlaceholder();
@@ -328,46 +414,16 @@
         messageEl.textContent = currentMessage;
         messageEl.classList.remove("placeholder");
         copyBtn.disabled = false;
-        statusEl.textContent = "";
         copyBtn.classList.remove("copied");
         copyBtn.setAttribute("aria-label", "Copy message");
         copyBtn.title = "Copy";
         updateCount(currentMessage);
+        await copyCurrentMessage();
       }
 
       function scheduleGenerate() {
         clearTimeout(debounceTimer);
         debounceTimer = setTimeout(generate, DEBOUNCE_MS);
-      }
-
-      async function copyMessage() {
-        if (!currentMessage) return;
-
-        try {
-          await navigator.clipboard.writeText(currentMessage);
-        } catch {
-          const area = document.createElement("textarea");
-          area.value = currentMessage;
-          area.setAttribute("readonly", "");
-          area.style.position = "absolute";
-          area.style.left = "-9999px";
-          document.body.appendChild(area);
-          area.select();
-          document.execCommand("copy");
-          document.body.removeChild(area);
-        }
-
-        copyBtn.classList.add("copied");
-        copyBtn.setAttribute("aria-label", "Copied");
-        copyBtn.title = "Copied";
-        statusEl.textContent = "Copied to clipboard.";
-        clearTimeout(copyResetTimer);
-        copyResetTimer = setTimeout(() => {
-          copyBtn.classList.remove("copied");
-          copyBtn.setAttribute("aria-label", "Copy message");
-          copyBtn.title = "Copy";
-          statusEl.textContent = "";
-        }, 1600);
       }
 
       form.addEventListener("submit", (event) => {
@@ -377,7 +433,7 @@
       });
 
       nameInput.addEventListener("input", scheduleGenerate);
-      copyBtn.addEventListener("click", copyMessage);
+      copyBtn.addEventListener("click", copyCurrentMessage);
       nameInput.focus();
     </script>
   </body>
