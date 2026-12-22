@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>connection message randomizer</title>
+    <style>
+      :root {
+        --bg: #f4f1ea;
+        --surface: #fffdf8;
+        --ink: #1c1915;
+        --muted: #6b645b;
+        --line: #d8d0c4;
+        --accent: #2f5d50;
+        --accent-hover: #24483e;
+        --focus: #2f5d50;
+        --copied: #1f6b4a;
+        --shadow: 0 12px 32px rgba(28, 25, 21, 0.08);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+        color: var(--ink);
+        background:
+          radial-gradient(1200px 500px at 10% -10%, #e7efe9 0%, transparent 55%),
+          radial-gradient(900px 420px at 100% 0%, #efe6d6 0%, transparent 50%),
+          var(--bg);
+      }
+
+      main {
+        width: min(720px, calc(100% - 32px));
+        margin: 0 auto;
+        padding: 48px 0 64px;
+      }
+
+      h1 {
+        margin: 0 0 8px;
+        font-size: clamp(1.6rem, 3vw, 2.1rem);
+        font-weight: 650;
+        letter-spacing: -0.03em;
+      }
+
+      .lead {
+        margin: 0 0 28px;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+
+      label {
+        display: block;
+        margin-bottom: 8px;
+        font-size: 0.92rem;
+        font-weight: 600;
+      }
+
+      input[type="text"] {
+        width: 100%;
+        padding: 12px 14px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--surface);
+        color: var(--ink);
+        font: inherit;
+        font-size: 1rem;
+        outline: none;
+        box-shadow: var(--shadow);
+      }
+
+      input[type="text"]:focus {
+        border-color: var(--focus);
+        box-shadow: 0 0 0 3px rgba(47, 93, 80, 0.18);
+      }
+
+      .message-wrap {
+        position: relative;
+        margin-top: 20px;
+        min-height: 168px;
+        padding: 18px 52px 18px 18px;
+        border: 1px solid var(--line);
+        border-radius: 16px;
+        background: var(--surface);
+        box-shadow: var(--shadow);
+      }
+
+      .message {
+        margin: 0;
+        white-space: pre-wrap;
+        line-height: 1.55;
+        font-size: 1rem;
+      }
+
+      .message.placeholder {
+        color: var(--muted);
+      }
+
+      .copy-btn {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 36px;
+        height: 36px;
+        padding: 0;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #f7f3ec;
+        color: var(--accent);
+        cursor: pointer;
+      }
+
+      .copy-btn:hover:not(:disabled) {
+        background: #efe8dc;
+        color: var(--accent-hover);
+      }
+
+      .copy-btn:focus-visible {
+        outline: 2px solid var(--focus);
+        outline-offset: 2px;
+      }
+
+      .copy-btn:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+
+      .copy-btn.copied {
+        color: var(--copied);
+        border-color: #b7d4c6;
+        background: #e8f4ee;
+      }
+
+      .copy-btn svg {
+        width: 18px;
+        height: 18px;
+      }
+
+      .meta {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        margin: 10px 2px 0;
+        color: var(--muted);
+        font-size: 0.85rem;
+      }
+
+      .meta.over-limit {
+        color: #9b2c2c;
+      }
+
+      .hint {
+        margin: 0;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>connection message randomizer</h1>
+      <p class="lead">
+        Enter a recruiter’s first name to generate a short LinkedIn connection
+        note. Each pause of 300&nbsp;ms picks a new mix of greeting, intro,
+        reason, and sign-off. Notes are kept within 200 characters.
+      </p>
+
+      <form id="form" autocomplete="off">
+        <label for="name">name</label>
+        <input
+          id="name"
+          name="name"
+          type="text"
+          placeholder="e.g. Sarah"
+          maxlength="80"
+        />
+      </form>
+
+      <div class="message-wrap">
+        <button
+          class="copy-btn"
+          id="copy"
+          type="button"
+          disabled
+          aria-label="Copy message"
+          title="Copy"
+        >
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect
+              x="8"
+              y="8"
+              width="11"
+              height="13"
+              rx="2"
+              stroke="currentColor"
+              stroke-width="1.8"
+            />
+            <path
+              d="M6 16H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"
+              stroke="currentColor"
+              stroke-width="1.8"
+              stroke-linecap="round"
+            />
+          </svg>
+        </button>
+        <p class="message placeholder" id="message">
+          Start typing a name to generate a message.
+        </p>
+      </div>
+      <div class="meta" id="meta">
+        <p class="hint" id="status" aria-live="polite"></p>
+        <p class="hint" id="count"></p>
+      </div>
+    </main>
+
+    <script>
+      const DEBOUNCE_MS = 300;
+      const MY_NAME = "Maksim";
+      const LINKEDIN_NOTE_LIMIT = 200;
+
+      const greetings = [
+        (name) => `Hi ${name},`,
+        (name) => `Hello ${name},`,
+        (name) => `Hi ${name}.`,
+        (name) => `Hello ${name}.`,
+        (name) => `Hi ${name} —`,
+        (name) => `Hello ${name} —`,
+      ];
+
+      const intros = [
+        "I'm a frontend developer (Vue, React, TypeScript) in Belgrade.",
+        "I'm a frontend engineer working with Vue, React, and TypeScript in Belgrade.",
+        "I build web apps with Vue, React, JavaScript, and TypeScript in Belgrade.",
+        "I'm a Belgrade-based frontend developer focused on Vue, React, and TypeScript.",
+        "I work as a frontend developer in Belgrade, mainly with Vue and React.",
+        "I'm a frontend developer in Belgrade with Vue, React, and TypeScript experience.",
+        "I'm a frontend engineer in Belgrade, working with Vue, React, and TypeScript.",
+        "I develop frontend products with Vue, React, and TypeScript, based in Belgrade.",
+      ];
+
+      const reasons = [
+        "I'd like to connect in case a relevant frontend role comes up.",
+        "I'd be glad to connect and stay in touch for frontend opportunities.",
+        "I'm reaching out to connect for any suitable frontend openings.",
+        "I'd like to stay in touch for frontend roles that may be a fit.",
+        "Happy to connect if you hire for frontend positions.",
+        "I'd appreciate connecting for future frontend opportunities.",
+        "I'd like to connect and stay on your radar for relevant roles.",
+        "I'm writing to connect in case a frontend opening appears later.",
+      ];
+
+      const tails = [
+        "Best,",
+        "Thanks,",
+        "Kind regards,",
+        "Best regards,",
+        "Thank you,",
+        "Regards,",
+      ];
+
+      const nameInput = document.getElementById("name");
+      const messageEl = document.getElementById("message");
+      const copyBtn = document.getElementById("copy");
+      const statusEl = document.getElementById("status");
+      const countEl = document.getElementById("count");
+      const metaEl = document.getElementById("meta");
+      const form = document.getElementById("form");
+
+      let debounceTimer = null;
+      let currentMessage = "";
+      let copyResetTimer = null;
+
+      function pick(list) {
+        return list[Math.floor(Math.random() * list.length)];
+      }
+
+      function formatName(raw) {
+        const trimmed = raw.trim().replace(/\s+/g, " ");
+        if (!trimmed) return "";
+        return trimmed
+          .split(" ")
+          .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+          .join(" ");
+      }
+
+      function buildMessage(name) {
+        const firstName = name.split(" ")[0];
+        const greeting = pick(greetings)(firstName);
+        const intro = pick(intros);
+        const reason = pick(reasons);
+        const tail = pick(tails);
+        return `${greeting}\n\n${intro} ${reason}\n\n${tail}\n${MY_NAME}`;
+      }
+
+      function updateCount(message) {
+        if (!message) {
+          countEl.textContent = "";
+          metaEl.classList.remove("over-limit");
+          return;
+        }
+
+        const length = message.length;
+        countEl.textContent = `${length} / ${LINKEDIN_NOTE_LIMIT}`;
+        metaEl.classList.toggle("over-limit", length > LINKEDIN_NOTE_LIMIT);
+      }
+
+      function renderPlaceholder() {
+        currentMessage = "";
+        messageEl.textContent = "Start typing a name to generate a message.";
+        messageEl.classList.add("placeholder");
+        copyBtn.disabled = true;
+        statusEl.textContent = "";
+        updateCount("");
+      }
+
+      function generate() {
+        const name = formatName(nameInput.value);
+        if (!name) {
+          renderPlaceholder();
+          return;
+        }
+
+        currentMessage = buildMessage(name);
+        messageEl.textContent = currentMessage;
+        messageEl.classList.remove("placeholder");
+        copyBtn.disabled = false;
+        statusEl.textContent = "";
+        copyBtn.classList.remove("copied");
+        copyBtn.setAttribute("aria-label", "Copy message");
+        copyBtn.title = "Copy";
+        updateCount(currentMessage);
+      }
+
+      function scheduleGenerate() {
+        clearTimeout(debounceTimer);
+        debounceTimer = setTimeout(generate, DEBOUNCE_MS);
+      }
+
+      async function copyMessage() {
+        if (!currentMessage) return;
+
+        try {
+          await navigator.clipboard.writeText(currentMessage);
+        } catch {
+          const area = document.createElement("textarea");
+          area.value = currentMessage;
+          area.setAttribute("readonly", "");
+          area.style.position = "absolute";
+          area.style.left = "-9999px";
+          document.body.appendChild(area);
+          area.select();
+          document.execCommand("copy");
+          document.body.removeChild(area);
+        }
+
+        copyBtn.classList.add("copied");
+        copyBtn.setAttribute("aria-label", "Copied");
+        copyBtn.title = "Copied";
+        statusEl.textContent = "Copied to clipboard.";
+        clearTimeout(copyResetTimer);
+        copyResetTimer = setTimeout(() => {
+          copyBtn.classList.remove("copied");
+          copyBtn.setAttribute("aria-label", "Copy message");
+          copyBtn.title = "Copy";
+          statusEl.textContent = "";
+        }, 1600);
+      }
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        clearTimeout(debounceTimer);
+        generate();
+      });
+
+      nameInput.addEventListener("input", scheduleGenerate);
+      copyBtn.addEventListener("click", copyMessage);
+      nameInput.focus();
+    </script>
+  </body>
+</html>
